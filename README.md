@@ -59,3 +59,14 @@ python3 bin/deepseek.py chat \
 - [docs/offload-rules.md](docs/offload-rules.md)：外包判定门槛与峰谷/节假日时段说明。
 - [.gitignore](.gitignore)：忽略规则（密钥、缓存与临时报告文件）。
 - [LICENSE](LICENSE)：MIT 开源协议。
+
+## Muse 桥接系列
+
+| 仓库 | 一句话 |
+|---|---|
+| [windows-for-muse](https://github.com/tan000tan/windows-for-muse) | 让 Muse 看图操控你的电脑 |
+| [wechat-for-muse](https://github.com/tan000tan/wechat-for-muse) | 让 Muse 住进微信 |
+| [amap-for-muse](https://github.com/tan000tan/amap-for-muse) | 让 Muse 会用高德地图 |
+| [qq-for-muse](https://github.com/tan000tan/qq-for-muse) | 让 Muse 住进 QQ |
+| [deepseek-for-muse](https://github.com/tan000tan/deepseek-for-muse) | 让 Muse 把长文本阅读与报告生成外包给 DeepSeek（非 agent） |
+| [gemini-for-muse](https://github.com/tan000tan/gemini-for-muse) | 让 Muse 调用 Gemini 分担审查、编码与日常任务 |
