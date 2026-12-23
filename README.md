@@ -1,7 +1,7 @@
 # deepseek-for-muse
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
-[![Python](https://img.shields.io/badge/Python-3.8%2B-blue.svg)](bin/deepseek.py)
+[![Python](https://img.shields.io/badge/Python-3-blue.svg)](bin/deepseek.py)
 
 **把 DeepSeek API 接入 Muse，分担长文本阅读与报告生成，材料不进 Muse 上下文。**
 
@@ -13,13 +13,13 @@
 
 - **定位说明**：DeepSeek 在这里是文字外包，不是 agent；不能打电话、发 QQ/微信、操控电脑或截屏，动手仍归 Muse。
 - **省额度机制**：通过 `bin/deepseek.py` 的 `--input-file <material>` 从磁盘直接读取材料、通过 `--output-file <report>` 将报告直接写入文件，Muse 仅接收包含 `model`、`output_file`、`chars`、`usage`、`finish_reason` 的元数据 JSON（约 150 token），材料与长报告正文绕开 Muse 上下文。本仓库仅说明该机制，不承诺具体节省比例。
-- **零第三方依赖**：[bin/deepseek.py](bin/deepseek.py) 仅使用 Python 标准库（运行环境要求 **Python 3.8+**），配合 Muse 内置的 `dynamic_credentials.py` 通过 `custom.deepseek` surrogate 注入凭据。
+- **零第三方依赖**：[bin/deepseek.py](bin/deepseek.py) 仅使用 Python 3 标准库（零第三方依赖），配合 Muse 内置的 `dynamic_credentials.py` 通过 `custom.deepseek` surrogate 注入凭据。
 
 ## 三步接入
 
 1. **建 Key**：前往 DeepSeek 开放平台创建 API Key。
-2. **安全录入**：按 [CONNECTOR.md](CONNECTOR.md) 与 [connector.yaml](connector.yaml) 的配置（`custom.deepseek`、provider `deepseek`、`api_key`、`bearer_header`、仅允许 `api.deepseek.com`）在 Muse 安全录入页保存 Key；脚本通过 `add_surrogate_to_request` 注入 `hsurr:` 代理凭据，仅在发往 `api.deepseek.com` 的请求时由 Muse 替换为真实凭据（切勿将 Key 写入代码、文档、命令参数或环境变量）。
-3. **实测连通**：依次运行 `models`、`balance` 与 `chat` 验证可用性：
+2. **安全录入与放置目录**：将本仓库文件放入 Muse 的 `~/workspace/custom-connectors/custom.deepseek/`，并按 [CONNECTOR.md](CONNECTOR.md) 与 [connector.yaml](connector.yaml) 的配置（`custom.deepseek`、provider `deepseek`、`api_key`、`bearer_header`、仅允许 `api.deepseek.com`）在 Muse 安全录入页保存 Key；脚本通过 `add_surrogate_to_request` 注入 `hsurr:` 代理凭据，仅在发往 `api.deepseek.com` 的请求时由 Muse 替换为真实凭据（切勿将 Key 写入代码、文档、命令参数或环境变量）。
+3. **实测连通**：在 `~/workspace/custom-connectors/custom.deepseek/` 目录下依次运行 `models`、`balance` 与 `chat` 验证可用性：
 
 ```bash
 # 1) 查看模型列表
