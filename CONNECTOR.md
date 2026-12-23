@@ -1,10 +1,12 @@
-# DeepSeek API 连接器教程（CONNECTOR）
+# DeepSeek
 
-本连接器通过 `bin/deepseek.py` 将 DeepSeek API 接入 Muse，用于长文本阅读与结构化报告生成。
+- `custom.deepseek` connects Muse to the DeepSeek API for offloading routine text work from Muse quota. It authenticates with the registered `api_key` credential and calls only `api.deepseek.com`.
+- The helper is `bin/deepseek.py`. Installed in Muse it lives at `~/workspace/custom-connectors/custom.deepseek/bin/deepseek.py`. It lists models, reads the account balance and sends one chat prompt, printing JSON each time.
+- This route is pay-as-you-go from the DeepSeek account balance. It is not a free tier and it does not use any subscription.
 
-## 1. 注册参数
+## Connect
 
-在 Muse 中接入自定义连接器时，使用以下凭据与白名单配置（仅允许访问 `api.deepseek.com`）：
+- Register the connection with `credentials.request_api_access` and these details. Reuse them to reconnect:
 
 ```json
 {
@@ -15,46 +17,70 @@
 }
 ```
 
-- **认证方式**：`Authorization: Bearer <api_key>`
-- **安全约束**：
-  - 禁止将 API Key 写入代码、文档、命令行参数或日志中；
-  - `bin/deepseek.py` 已禁用 HTTP 重定向，防止凭据随跳转泄露至第三方域名；
-  - 本地独立调试时可通过环境变量 `DEEPSEEK_API_KEY` 注入。
+- The user enters the API key on the secure entry page. It is stored in Muse's credential vault and never appears in chat, code, docs, command arguments, environment variables or logs.
+- Prove access with a harmless read before relying on it:
 
-## 2. 调用命令
-
-### 2.1 查询可用模型列表
-
-```bash
-python3 bin/deepseek.py models
+```text
+python3 ~/workspace/custom-connectors/custom.deepseek/bin/deepseek.py models
 ```
 
-### 2.2 查询账户余额
+- Verified on 2026-12-23. The models list returned `deepseek-flash` and `deepseek-v4-pro`, the balance read succeeded, and a `deepseek-flash` chat call returned OK through the registered credential.
 
-```bash
-python3 bin/deepseek.py balance
+## Credentials
+
+- The registered connection holds the credential. Helpers import `/opt/muse/skills/custom-connector-setup/bin/dynamic_credentials.py` and call `add_surrogate_to_request(request, "custom.deepseek", allowed_hosts=["api.deepseek.com"])`, which places an `hsurr:` surrogate where the provider reads the key. Muse swaps in the real credential only on an approved request to a registered host. There is no `get_surrogate_token` function; do not invent one.
+- Never put a key, token, password or cookie in this doc, a helper, a command argument, an environment variable or a log. Never ask the user to paste one in chat. In particular, do not fall back to a `DEEPSEEK_API_KEY` environment variable inside Muse.
+- Keep redirects disabled on authenticated requests.
+- On a 401 or 403, check the request first. Confirm that the helper attached the credential, that the host is registered and that the placement matches.
+- Only when a request that carried the credential is still rejected, call `credentials.request_api_access` with the details above and `"reconnect": true`.
+
+## Generate text
+
+- Use the helper for routine offload work such as summaries, classification, translation and first drafts. Put long prompts in a file.
+
+```text
+python3 ~/workspace/custom-connectors/custom.deepseek/bin/deepseek.py chat --prompt-file <file>
 ```
 
-### 2.3 文件到报告外包（默认 `deepseek-flash` 非思考模式）
+- The default model is `deepseek-flash` with thinking disabled (`"thinking": {"type": "disabled"}`), which keeps daily work fast and cheap. On 2026-12-23 the official pricing page listed `deepseek-flash` as DeepSeek-V4.1-Flash-1214. Add `--thinking enabled` and `--reasoning-effort high` or `max` only when the task needs deeper reasoning.
+- Add `--system-file <file>` for system instructions. Add `--temperature` and `--max-tokens` only when the task needs them.
+- Read `text` for the reply and `usage` for token counts. A non-zero exit prints JSON with `error` and `detail`.
+- Ask the user before using `deepseek-v4-pro` or sending a large batch. Pro costs several times more than Flash and the balance is the user's money.
 
-```bash
-python3 bin/deepseek.py chat \
-  --system-file prompts/report-system-prompt.md \
-  --prompt "请提炼核心结论并列出异常项" \
-  --input-file <material> \
-  --output-file <report>
+## Read files by report
+
+- For material that already sits in a file, keep it out of Muse context. Pass the file with `--input-file` and write the reply with `--output-file`, so only usage metadata returns to Muse:
+
+```text
+python3 ~/workspace/custom-connectors/custom.deepseek/bin/deepseek.py chat --system-file prompts/report-system-prompt.md --prompt '<task>' --input-file <material> --output-file <report>
 ```
 
-- 脚本默认在请求体中显式传入 `"thinking": {"type": "disabled"}` 关闭思考模式。
-- 指定 `--output-file` 后，报告正文直接写入 `<report>`（UTF-8 编码），标准输出仅返回状态、字数与 `usage` 元数据，避免长报告占满 Muse 上下文。
-- 如需切换模型或开启思考模式，可追加 `--model deepseek-v4-pro` 或 `--thinking`。
+- Use `prompts/report-system-prompt.md` as the system prompt for report work. It forces conclusion first, a length cap, no verbatim copying and a separate anomalies section.
+- With `--output-file`, stdout is one JSON object: `model`, `output_file`, `chars`, `usage`, `finish_reason`. The report text itself is only in the file. Parent directories of the report path are created automatically.
+- Verified on 2026-12-23. A 2253 character report was written to a file from a material file, and only about 150 tokens of metadata returned to Muse.
 
-## 3. 错误恢复（Error Recovery）
+## Read the balance
 
-| HTTP 状态码 | 常见原因 | 恢复建议 |
-|---|---|---|
-| `401` | API Key 无效、过期或未正确注入 | 检查 Muse 中 `deepseek` 凭据或环境变量 `DEEPSEEK_API_KEY` 是否有效，必要时重新生成 Key 并录入。 |
-| `403` | Host 未在白名单放行、账号受限或重定向被拦截 | 确认连接器 `api_hosts` 仅包含 `api.deepseek.com`，且请求地址未被代理篡改。 |
-| `402` | 账户余额不足 | 先运行 `balance` 确认余额状态，前往 DeepSeek 开放平台充值后再重试。 |
-| `429` | 请求频率或并发超出限额 | 降低并发度、采用指数退避重试，或将批处理任务移至闲时执行。 |
-| `5xx` | DeepSeek 服务端临时故障或超时 | 确认本次任务可安全重放后，间隔数秒重试；若持续报错，检查官方服务状态页。 |
+```text
+python3 ~/workspace/custom-connectors/custom.deepseek/bin/deepseek.py balance
+```
+
+- The reply carries `is_available` and `balance_infos` with currency and total, granted and topped up amounts. Read it before a large job and when the user asks what is left.
+
+## Recover from errors
+
+- A 401 or 403 means the credential was rejected. Follow the credential checks above before asking the user to reconnect.
+- A 402 means the balance is not enough for the request. Stop and tell the user instead of retrying.
+- A 429 means a rate limit was hit. Wait briefly and retry once, or report it. Do not retry in a loop.
+- A 500 or 503 means the provider side failed. Wait briefly and retry once with the same request.
+
+## Limits
+
+- Official pricing checked on 2026-12-23 lists Flash off-peak at $0.15 per 1M input tokens on a cache miss and $0.6 per 1M output tokens. Peak rates are double, and peak hours are weekdays 09:00 to 12:00 and 14:00 to 18:00 Beijing time, excluding Chinese public holidays. Prefer off-peak use; during peak, avoid calls unless the job is urgent or tiny.
+- Both models support a 1M context and thinking and non-thinking modes. Flash supports vision and Pro does not, per the official pricing page checked on 2026-12-23.
+- Keep private content off this route. Prompts leave Muse and go to DeepSeek servers. Never send private screenshots to DeepSeek.
+- Search, fetch, file parsing, OCR and speech APIs exist on the same host but are not wrapped by the helper yet. Treat them as untested until a helper command runs them.
+
+## Related skills
+
+- Use `muse.skill_search` to find other skills and `muse.connector_search` to find other connectors.

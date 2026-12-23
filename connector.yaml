@@ -1,0 +1,6 @@
+id: "custom.deepseek"
+title: "DeepSeek"
+description: "Call DeepSeek API models deepseek-flash and deepseek-v4-pro to offload routine work from Muse quota. Pay-as-you-go from the user's DeepSeek balance, not a free tier."
+include_in_prompt: true
+require_auth: true
+aliases: ["DeepSeek API"]
