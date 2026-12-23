@@ -1,0 +1,22 @@
+# 环境变量与密钥
+.env
+.env.*
+*.key
+*.pem
+
+# Python 缓存
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+
+# 常见临时报告与调试输出
+/report-*.md
+*-report.md
+*.report.md
+!/prompts/report-system-prompt.md
+tmp/
+*.tmp
+*.log
+.DS_Store
